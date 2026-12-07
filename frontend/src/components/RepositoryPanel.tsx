@@ -1,9 +1,9 @@
 import { AlertCircle, Check, GitBranch, Github, LoaderCircle, RefreshCw } from 'lucide-react'
 import type { FormEvent } from 'react'
-import type { IndexStatus } from '../types'
+import type { IndexedRepo, IndexStatus } from '../types'
 
-export function RepositoryPanel({ value, onChange, onIndex, onCheck, busy, status, statusError, authenticated, activeRepo }: {
-  value: string; onChange: (value: string) => void; onIndex: (event: FormEvent) => void; onCheck: () => void; busy: boolean; status?: IndexStatus; statusError?: string; authenticated: boolean; activeRepo: string
+export function RepositoryPanel({ value, onChange, onIndex, onCheck, busy, status, statusError, authenticated, activeRepo, repos, reposLoading, reposError, onSelect, onRetryRepos, activeRecord }: {
+  value: string; onChange: (value: string) => void; onIndex: (event: FormEvent) => void; onCheck: () => void; busy: boolean; status?: IndexStatus; statusError?: string; authenticated: boolean; activeRepo: string; repos?: IndexedRepo[]; reposLoading: boolean; reposError: string; onSelect: (repo: string) => void; onRetryRepos: () => void; activeRecord?: IndexedRepo
 }) {
   const running = status?.state === 'QUEUED' || status?.state === 'INDEXING'
   const percent = status && status.total > 0 ? Math.min(100, Math.max(0, Math.round(status.done / status.total * 100))) : 0
@@ -14,8 +14,9 @@ export function RepositoryPanel({ value, onChange, onIndex, onCheck, busy, statu
       <div className="repo-input"><Github size={18} /><input id="repo-url" type="url" placeholder="https://github.com/owner/repository" value={value} onChange={e => onChange(e.target.value)} required /><span className="input-hint">PUBLIC</span></div>
       <button className="button primary" type="submit" disabled={!authenticated || busy || running}>{busy ? <LoaderCircle size={16} className="spin" /> : <span className="button-symbol">+</span>}{busy ? 'Starting...' : 'Index repository'}</button>
     </form>
-    <div className="repo-meta"><span><span className="tiny-dot" /> {activeRepo ? activeRepo.replace('https://github.com/', '') : 'No repository connected'}</span><button type="button" onClick={onCheck} disabled={!authenticated || !value.trim() || busy || running}><RefreshCw size={12} /> Check status</button></div>
-    {status && <div className={`status-box ${status.state.toLowerCase()}`} role="status"><div className="status-line"><span>{running ? <LoaderCircle size={15} className="spin" /> : status.state === 'READY' ? <Check size={15} /> : <AlertCircle size={15} />}<strong>{status.state === 'READY' ? 'Repository ready' : status.state === 'FAILED' ? 'Indexing failed' : status.state === 'QUEUED' ? 'Queued for indexing' : 'Indexing repository'}</strong></span><span className="status-count">{status.done} / {status.total}</span></div><p>{status.message}</p>{running && <div className="progress-track" aria-label={`Indexing progress: ${percent}%`}><span style={{ width: `${percent}%` }} /></div>}</div>}
+    <div className="repo-meta"><span><span className="tiny-dot" /> {activeRepo ? activeRepo.replace('https://github.com/', '') : 'No repository connected'}{activeRecord && <> · {activeRecord.chunkCount} chunks · Updated {new Date(activeRecord.updatedAt).toLocaleDateString()}</>}</span><button type="button" onClick={onCheck} disabled={!authenticated || !value.trim() || busy || running}><RefreshCw size={12} /> Check status</button></div>
+    {authenticated && <div className="saved-repos" aria-label="Saved repositories"><div className="saved-repos-heading">YOUR REPOSITORIES</div>{reposLoading ? <p>Loading repositories...</p> : reposError ? <p role="alert">{reposError} <button type="button" onClick={onRetryRepos}>Try again</button></p> : !repos?.length ? <p>No saved repositories yet. Index one to get started.</p> : <div className="saved-repos-list">{repos.map(repo => <button type="button" key={repo.id} onClick={() => onSelect(repo.repoUrl)} className={repo.repoUrl === activeRepo ? 'selected' : ''} aria-pressed={repo.repoUrl === activeRepo}><GitBranch size={14} /><span>{repo.repoKey}</span><small>{repo.status}</small></button>)}</div>}</div>}
+    {status && <div className={`status-box ${status.state.toLowerCase()}`} role="status"><div className="status-line"><span>{running ? <LoaderCircle size={15} className="spin" /> : status.state === 'READY' ? <Check size={15} /> : <AlertCircle size={15} />}<strong>{status.state === 'READY' ? 'Repository ready' : status.state === 'FAILED' ? 'Indexing failed' : status.state === 'QUEUED' ? 'Queued for indexing' : 'Indexing repository'}</strong></span><span className="status-count">{status.done} / {status.total}</span></div><p>{status.message}</p>{running && status.total > 0 && <div className="progress-track" aria-label={`Indexing progress: ${percent}%`}><span style={{ width: `${percent}%` }} /></div>}</div>}
     {statusError && <div className="inline-error" role="alert"><AlertCircle size={15} />{statusError}</div>}
   </section>
 }
