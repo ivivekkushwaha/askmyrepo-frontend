@@ -1,4 +1,4 @@
-import type { Answer, IndexStatus, User } from './types'
+import type { Answer, IndexedRepo, IndexStatus, SavedMessage, User } from './types'
 
 const base = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 export const apiUrl = (path: string) => `${base}${path}`
@@ -34,6 +34,8 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
 }
 
 export const getMe = () => request<User>('/me')
+export const getRepos = () => request<IndexedRepo[]>('/repos')
+export const getMessages = (repoUrl: string) => request<SavedMessage[]>(`/repos/messages?repoUrl=${encodeURIComponent(repoUrl)}`)
 export const getStatus = (repoUrl: string) => request<IndexStatus>(`/repos/status?repoUrl=${encodeURIComponent(repoUrl)}`)
 export const indexRepo = (repoUrl: string) => request<IndexStatus>('/repos/index', { method: 'POST', body: JSON.stringify({ repoUrl }) })
 export const askRepo = (repoUrl: string, question: string) => request<Answer>('/ask', { method: 'POST', body: JSON.stringify({ repoUrl, question }) })

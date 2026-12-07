@@ -1,47 +1,79 @@
 import { useState, type FormEvent } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
-import { ApiError, askRepo, getMe, getStatus, indexRepo, logout, normalizeRepo } from './api'
+import { ApiError, askRepo, getMe, getMessages, getRepos, getStatus, indexRepo, logout, normalizeRepo } from './api'
 import type { IndexStatus, ThreadItem } from './types'
 import { Shell } from './components/Shell'
 import { RepositoryPanel } from './components/RepositoryPanel'
 import { Conversation } from './components/Conversation'
 
 const message = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Please try again.'
+const selectionKey = (userId: string) => `askmyrepo:selected-repo:${userId}`
+
+function savedSelection(userId: string): string | null {
+  try { return window.localStorage.getItem(selectionKey(userId)) } catch { return null }
+}
+
+function rememberSelection(userId: string, repo: string) {
+  try { window.localStorage.setItem(selectionKey(userId), repo) } catch { /* Storage can be unavailable in private browsing. */ }
+}
+
+type Selection = { userId: string; repo: string; input: string }
 
 export default function App() {
   const { mutate: mutateCache } = useSWRConfig()
-  const { data: user, error: sessionError, isLoading: sessionLoading, mutate: refreshUser } = useSWR('me', getMe, { shouldRetryOnError: false, revalidateOnFocus: true })
-  const [repoInput, setRepoInput] = useState('')
-  const [activeRepo, setActiveRepo] = useState('')
+  const { data: session, error: sessionError, isLoading: sessionLoading, mutate: refreshUser } = useSWR('me', getMe, { shouldRetryOnError: false, revalidateOnFocus: true })
+  const user = sessionError instanceof ApiError && sessionError.status === 401 ? undefined : session
+  const userId = user ? String(user.id) : ''
+  const [selection, setSelection] = useState<Selection | null>(null)
   const [repoError, setRepoError] = useState('')
   const [busy, setBusy] = useState(false)
   const [question, setQuestion] = useState('')
-  const [asking, setAsking] = useState(false)
-  const [askError, setAskError] = useState('')
-  const [thread, setThread] = useState<ThreadItem[]>([])
-  const { data: status, error: statusError, mutate: mutateStatus } = useSWR<IndexStatus, ApiError>(user && activeRepo ? ['status', activeRepo] : null, ([, repo]: [string, string]) => getStatus(repo), {
+  const [askingRepo, setAskingRepo] = useState('')
+  const [askError, setAskError] = useState<{ repo: string; text: string } | null>(null)
+  const { data: repos, error: reposError, isLoading: reposLoading, mutate: refreshRepos } = useSWR(userId ? ['repos', userId] : null, getRepos, { shouldRetryOnError: false })
+  const storedRepo = userId && repos?.find(repo => repo.repoUrl === savedSelection(userId))
+  const activeRepo = selection?.userId === userId ? selection.repo : (storedRepo || repos?.[0])?.repoUrl || ''
+  const repoInput = selection?.userId === userId ? selection.input : activeRepo
+  const activeRecord = repos?.find(repo => repo.repoUrl === activeRepo)
+  const { data: liveStatus, error: statusError, mutate: mutateStatus } = useSWR<IndexStatus, ApiError>(userId && activeRepo ? ['status', userId, activeRepo] : null, ([, , repo]: [string, string, string]) => getStatus(repo), {
     shouldRetryOnError: false,
     refreshInterval: data => data?.state === 'QUEUED' || data?.state === 'INDEXING' ? 2500 : 0,
     revalidateOnFocus: true,
+    onSuccess: () => { void refreshRepos() },
   })
+  const status = statusError?.status === 404 ? activeRecord && (activeRecord.status === 'READY' || activeRecord.status === 'FAILED') ? {
+    state: activeRecord.status,
+    done: activeRecord.chunkCount,
+    total: activeRecord.chunkCount,
+    message: activeRecord.status === 'READY' ? 'Saved index is ready.' : 'The saved index failed. Try indexing again.',
+  } : undefined : liveStatus
+  const historyKey = userId && activeRepo ? ['messages', userId, activeRepo] : null
+  const { data: thread, error: historyError, isLoading: historyLoading, mutate: refreshHistory } = useSWR<ThreadItem[], ApiError>(historyKey, async ([, , repo]: [string, string, string]) => (await getMessages(repo)).map(item => ({ ...item, id: String(item.id), repoUrl: repo })), { shouldRetryOnError: false })
 
-  function selectRepo() {
+  function chooseRepo(repo: string) {
+    setSelection({ userId, repo, input: repo })
+    if (userId) rememberSelection(userId, repo)
+    setRepoError('')
+    setQuestion('')
+    setAskError(null)
+  }
+
+  function selectInput() {
     const repo = normalizeRepo(repoInput)
     if (!repo) { setRepoError('Enter a valid public repository URL, like https://github.com/owner/repo.'); return null }
-    setRepoError('')
-    setRepoInput(repo)
-    if (repo !== activeRepo) { setActiveRepo(repo); setThread([]); setAskError('') }
+    chooseRepo(repo)
     return repo
   }
 
   async function handleIndex(event: FormEvent) {
     event.preventDefault()
-    const repo = selectRepo()
-    if (!repo) return
+    const repo = selectInput()
+    if (!repo || !userId) return
     setBusy(true)
     try {
       const result = await indexRepo(repo)
-      await mutateCache(['status', repo], result, { revalidate: false })
+      await mutateCache(['status', userId, repo], result, { revalidate: false })
+      void refreshRepos()
     } catch (error) { setRepoError(message(error)) }
     finally { setBusy(false); void refreshUser() }
   }
@@ -49,22 +81,28 @@ export default function App() {
   async function handleAsk(event: FormEvent) {
     event.preventDefault()
     const text = question.trim()
-    if (!activeRepo || status?.state !== 'READY' || !text || text.length > 500 || asking) return
-    setAsking(true); setAskError('')
+    const repo = activeRepo
+    const currentUser = userId
+    if (!repo || !currentUser || status?.state !== 'READY' || !thread || historyError || !text || text.length > 500 || askingRepo) return
+    setAskingRepo(repo); setAskError(null); setQuestion('')
     try {
-      const result = await askRepo(activeRepo, text)
-      setThread(current => [...current, { ...result, question: text, repoUrl: activeRepo, id: crypto.randomUUID() }])
-      setQuestion('')
-    } catch (error) { setAskError(message(error)); void mutateStatus() }
-    finally { setAsking(false); void refreshUser() }
+      const result = await askRepo(repo, text)
+      await mutateCache<ThreadItem[]>(['messages', currentUser, repo], current => [...(current || []), { ...result, question: text, repoUrl: repo, id: crypto.randomUUID() }], { revalidate: false })
+      void mutateCache(['messages', currentUser, repo])
+    } catch (error) { setAskError({ repo, text: message(error) }); void mutateCache(['status', currentUser, repo]) }
+    finally { setAskingRepo(''); void refreshUser() }
   }
 
   async function handleLogout() {
-    try { const response = await logout(); if (!response.ok) throw new Error('Could not sign out. Please try again.'); setActiveRepo(''); setThread([]); await refreshUser() }
-    catch (error) { setRepoError(message(error)) }
+    try {
+      const response = await logout()
+      if (!response.ok) throw new Error('Could not sign out. Please try again.')
+      setSelection(null); setQuestion(''); setAskError(null)
+      await refreshUser(undefined, { revalidate: false })
+    } catch (error) { setRepoError(message(error)) }
   }
 
   const sessionMessage = sessionError && !(sessionError instanceof ApiError && sessionError.status === 401) ? message(sessionError) : undefined
-  const statusMessage = repoError || (statusError ? statusError.status === 404 ? 'This repository has not been indexed yet. Index it to start asking questions.' : statusError.message : '')
-  return <Shell user={user} onLogout={handleLogout}><main><div className="page-content"><RepositoryPanel value={repoInput} onChange={setRepoInput} onIndex={handleIndex} onCheck={() => { const repo = selectRepo(); if (repo && repo === activeRepo) void mutateStatus() }} busy={busy} status={status} statusError={statusMessage} authenticated={!!user} activeRepo={activeRepo} /><Conversation authenticated={!!user} sessionLoading={sessionLoading} sessionError={sessionMessage} ready={status?.state === 'READY' && normalizeRepo(repoInput) === activeRepo} question={question} setQuestion={setQuestion} submit={handleAsk} asking={asking} thread={thread} error={askError} /></div></main></Shell>
+  const statusMessage = repoError || (statusError?.status === 404 ? activeRecord?.status === 'READY' || activeRecord?.status === 'FAILED' ? '' : activeRecord ? 'Live indexing status is unavailable. Index the repository again to restart.' : 'This repository has not been indexed yet. Index it to start asking questions.' : statusError?.message || '')
+  return <Shell user={user} onLogout={handleLogout}><main><div className="page-content"><RepositoryPanel value={repoInput} onChange={value => setSelection({ userId, repo: activeRepo, input: value })} onIndex={handleIndex} onCheck={() => { const repo = selectInput(); if (repo && repo === activeRepo) void mutateStatus() }} busy={busy} status={status} statusError={statusMessage} authenticated={!!user} activeRepo={activeRepo} repos={repos} reposLoading={reposLoading} reposError={reposError ? message(reposError) : ''} onSelect={chooseRepo} onRetryRepos={() => void refreshRepos()} activeRecord={activeRecord} /><Conversation authenticated={!!user} sessionLoading={sessionLoading} sessionError={sessionMessage} ready={status?.state === 'READY' && !historyError && !!thread} question={question} setQuestion={setQuestion} submit={handleAsk} asking={askingRepo === activeRepo} thread={thread || []} historyLoading={!!activeRepo && historyLoading} historyError={historyError ? message(historyError) : ''} onRetryHistory={() => void refreshHistory()} error={askError?.repo === activeRepo ? askError.text : ''} /></div></main></Shell>
 }
