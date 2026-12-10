@@ -1,0 +1,14 @@
+# AskMyRepo
+
+> AskMyRepo lets you ask questions about any public GitHub repository and get answers grounded in the source code, with file paths and line ranges as sources. Free to try, with daily limits.
+
+## Links
+- [Web app](https://askmyrepo.vercel.app/): paste a public GitHub repo URL, index it, then ask questions
+- [Backend repo](https://github.com/ivivekkushwaha/askmyrepo): Java, Spring Boot, Spring AI, PostgreSQL with pgvector
+- [Frontend repo](https://github.com/ivivekkushwaha/askmyrepo-frontend): React
+
+## How it works
+The backend downloads a public repo, splits the code into chunks, stores embeddings in pgvector, and answers questions with retrieval-augmented generation (RAG) using Google Gemini.
+
+## Limits
+Public repositories only. Sign-in with GitHub is required. Daily usage limits apply.
