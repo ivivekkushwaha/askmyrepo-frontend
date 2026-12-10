@@ -1,0 +1,7 @@
+import { ArrowUpRight, FileCode2, PanelRightClose } from 'lucide-react'
+import type { Source } from '../types'
+import { sourceUrl } from '../api'
+
+export function CitationInspector({ selection, onClose }: { selection: { source: Source; repo: string } | null; onClose: () => void }) {
+  return <aside className={`inspector ${selection ? 'inspector-open' : ''}`} aria-label="Citation inspector"><div className="inspector-header"><div><span className="overline">SOURCE CONTEXT</span><h2>Citation inspector</h2></div>{selection && <button type="button" className="inspector-close" onClick={onClose} aria-label="Close citation inspector"><PanelRightClose size={18} /></button>}</div>{selection ? <div className="citation-detail"><span className="citation-icon"><FileCode2 size={21} /></span><span className="overline">SELECTED FILE</span><h3>{selection.source.path}</h3><code>L{selection.source.startLine}–L{selection.source.endLine}</code><p>Open this source at the cited lines to explore the surrounding code.</p><a href={sourceUrl(selection.repo, selection.source.path, selection.source.startLine, selection.source.endLine)} target="_blank" rel="noopener noreferrer">Open on GitHub <ArrowUpRight size={16} /></a><small>HEAD resolves to the default branch.</small></div> : <div className="inspector-empty"><FileCode2 size={22} /><h3>Follow the source.</h3><p>Select a citation from an answer to inspect its file and line range here.</p></div>}<div className="inspector-footer"><span className="status-dot" /> GROUNDED IN YOUR CODE</div></aside>
+}
