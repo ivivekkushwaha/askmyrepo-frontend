@@ -61,7 +61,31 @@ export default function App() {
     try { const result = await askRepo(repo, text); setQuestion(current => current.trim() === text ? '' : current); await mutateCache<ThreadItem[]>(['messages', currentUser, repo], current => [...(current || []), { ...result, question: text, repoUrl: repo, id: crypto.randomUUID() }], { revalidate: false }); void mutateCache(['messages', currentUser, repo]); void refreshUser() }
     catch (error) { onApiError(error); setAskError({ repo, text: message(error) }); void mutateCache(['status', currentUser, repo]) } finally { setAskingRepo('') }
   }
-  async function handleLogout() { try { const response = await logout(); if (!response.ok) throw new Error('Could not sign out. Please try again.'); setSelection(null); setQuestion(''); setAskError(null); await refreshUser(undefined, { revalidate: false }); setSignedOut(true) } catch (error) { setRepoError(message(error)) } }
+  async function handleLogout() {
+    const previousUserId = userId
+    setSignedOut(true)
+    setSelection(null)
+    setQuestion('')
+    setAskError(null)
+    setRepoError('')
+    setSelectedSource(null)
+    void refreshUser(undefined, { revalidate: false })
+    if (previousUserId) {
+      void mutateCache(
+        key => Array.isArray(key) && (key[0] === 'repos' || key[0] === 'status' || key[0] === 'messages') && key[1] === previousUserId,
+        undefined,
+        { revalidate: false },
+      )
+    }
+    try {
+      await logout()
+    } catch {
+      // Keep the user signed out locally even if the backend request fails.
+    }
+    if (window.location.pathname !== '/' || window.location.search || window.location.hash) {
+      window.location.replace('/')
+    }
+  }
   function newChat() { if (!activeRepo) return; setHiddenMessages(current => ({ ...current, [`${userId}:${activeRepo}`]: (thread || []).map(item => item.id) })); setQuestion(''); setAskError(null); setSelectedSource(null); setResetVersion(value => value + 1) }
   const sessionMessage = sessionError && !(sessionError instanceof ApiError && sessionError.status === 401) ? message(sessionError) : undefined
   const statusMessage = repoError || (statusError?.status === 404 ? activeRecord?.status === 'READY' || activeRecord?.status === 'FAILED' ? '' : activeRecord ? 'Live status is unavailable. Index again to restart.' : 'This repository has not been indexed yet.' : statusError?.message || '')
