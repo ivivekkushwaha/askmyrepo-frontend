@@ -1,0 +1,15 @@
+# AskMyRepo
+
+AskMyRepo lets you paste a public GitHub repository URL, index it, and ask questions in plain English, returning answers grounded in the codebase with exact source files and line ranges. Built with Java, Spring Boot, Spring AI, PostgreSQL with pgvector, Google Gemini, React, and TypeScript, and hosted on Vercel, Render, and Neon.
+
+## Links
+- [Web app](https://askmyrepo.vercel.app/)
+- [About AskMyRepo](https://askmyrepo.vercel.app/about.html)
+- [AskMyRepo FAQ](https://askmyrepo.vercel.app/faq.html)
+- [Backend repo](https://github.com/ivivekkushwaha/askmyrepo)
+- [Frontend repo](https://github.com/ivivekkushwaha/askmyrepo-frontend)
+
+## Limits
+- Public repositories only. Sign in with GitHub is required.
+- Free plan: 15 asks and 5 repository indexes per day.
+- Pro plan: Rs 100 per month for 50 asks and 10 repository indexes per day, activated manually for 30 days.

@@ -52,7 +52,7 @@ export function Shell({ children, user, onLogout, onNewChat, canNewChat, onUpgra
           }}
         >
           <span className="logo-mark"><Code2 size={19} /></span>
-          <span>askmyrepo<span className="brand-dot">.</span></span>
+          <span>AskMyRepo<span className="brand-dot">.</span></span>
         </a>
         <div className="top-actions">
           {user && (
@@ -118,6 +118,14 @@ export function Shell({ children, user, onLogout, onNewChat, canNewChat, onUpgra
         </div>
       </header>
       {children}
+      <footer className="app-footer">
+        <nav className="app-footer-links" aria-label="Site links">
+          <a href="/about.html">About</a>
+          <a href="/faq.html">FAQ</a>
+          <a href="https://github.com/ivivekkushwaha/askmyrepo-frontend" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/ivivekkushwaha/askmyrepo" target="_blank" rel="noopener noreferrer">Backend</a>
+        </nav>
+      </footer>
     </div>
   )
 }

@@ -82,7 +82,7 @@
         "operatingSystem": "Web",
         "url": "https://askmyrepo.vercel.app/",
         "description": "Ask questions about any public GitHub repository and get answers grounded in source code, with file paths and line ranges as sources.",
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" },
         "author": {
           "@type": "Person",
           "name": "Vivek Kushwaha",
@@ -95,11 +95,26 @@
   <body>
     <div id="root"></div>
     <noscript>
-      <h1>AskMyRepo</h1>
-      <p>
-        Ask questions about any public GitHub repository and get answers with
-        the exact source files. Please enable JavaScript to use the app.
-      </p>
+      <main style="max-width:720px;margin:48px auto;padding:0 20px;font-family:system-ui,sans-serif;color:#edf3f4;background:#06070a;line-height:1.6">
+        <h1>AskMyRepo</h1>
+        <p>
+          AskMyRepo lets you paste a public GitHub repository URL, index it, and ask questions in plain English.
+          Answers come with the exact source files and line ranges.
+        </p>
+        <h2>How it works</h2>
+        <ul>
+          <li>Paste a public GitHub repository URL and sign in with GitHub.</li>
+          <li>AskMyRepo indexes the repository code for search.</li>
+          <li>Ask questions in plain English and review answers with exact source files and line ranges.</li>
+        </ul>
+        <p>Please enable JavaScript to use the interactive AskMyRepo app, or read our static pages:</p>
+        <ul>
+          <li><a href="/about.html" style="color:#22d3ee">About AskMyRepo</a></li>
+          <li><a href="/faq.html" style="color:#22d3ee">AskMyRepo FAQ</a></li>
+          <li><a href="https://github.com/ivivekkushwaha/askmyrepo-frontend" style="color:#22d3ee">Frontend on GitHub</a></li>
+          <li><a href="https://github.com/ivivekkushwaha/askmyrepo" style="color:#22d3ee">Backend on GitHub</a></li>
+        </ul>
+      </main>
     </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#06070a" />
+
+    <title>About AskMyRepo - Chat with any public GitHub repository</title>
+    <meta
+      name="description"
+      content="Learn how AskMyRepo indexes public GitHub repositories so you can ask questions in plain English and get answers with exact source files and line ranges."
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://askmyrepo.vercel.app/about.html" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AskMyRepo" />
+    <meta property="og:title" content="About AskMyRepo - Chat with any public GitHub repository" />
+    <meta
+      property="og:description"
+      content="Paste a public GitHub repository URL, index it, and ask questions in plain English with exact source file paths and line ranges."
+    />
+    <meta property="og:url" content="https://askmyrepo.vercel.app/about.html" />
+    <meta property="og:image" content="https://askmyrepo.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="About AskMyRepo - Chat with any public GitHub repository" />
+    <meta
+      name="twitter:description"
+      content="Paste a public GitHub repository URL, index it, and ask questions in plain English with exact source files and line ranges."
+    />
+    <meta name="twitter:image" content="https://askmyrepo.vercel.app/og-image.png" />
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
+    <link rel="apple-touch-icon" href="/favicon-192.png" />
+    <link rel="stylesheet" href="/static.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true">&lt;/&gt;</span>
+          <span>AskMyRepo<span class="brand-dot">.</span></span>
+        </a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="/">App</a>
+          <a href="/about.html" aria-current="page">About</a>
+          <a href="/faq.html">FAQ</a>
+          <a href="https://github.com/ivivekkushwaha/askmyrepo-frontend" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="page-main">
+      <span class="eyebrow">ABOUT</span>
+      <h1>AskMyRepo</h1>
+      <p class="lead">
+        AskMyRepo lets you paste a public GitHub repository URL, index it, and ask questions in plain English.
+        Answers come with the exact source files and line ranges.
+      </p>
+
+      <section class="card" aria-labelledby="how-it-works">
+        <h2 id="how-it-works">How it works</h2>
+        <ol>
+          <li><strong>Paste URL:</strong> Sign in with GitHub and paste any public GitHub repository URL.</li>
+          <li><strong>Indexing:</strong> AskMyRepo downloads and chunks the repository code for search.</li>
+          <li><strong>Ask questions:</strong> Ask questions about the codebase in plain English.</li>
+          <li><strong>Answers with sources:</strong> Review answers grounded in the repository with exact file paths and line ranges.</li>
+        </ol>
+      </section>
+
+      <section class="card" aria-labelledby="plans">
+        <h2 id="plans">Plans and limits</h2>
+        <p>Public repositories only. Sign in with GitHub is required.</p>
+        <ul>
+          <li><strong>Free plan:</strong> 15 asks and 5 repository indexes per day.</li>
+          <li><strong>Pro plan:</strong> ₹100 per month for 50 asks and 10 repository indexes per day, activated manually for 30 days (payments are handled manually for now).</li>
+        </ul>
+      </section>
+
+      <section class="card" aria-labelledby="built-with">
+        <h2 id="built-with">Built with</h2>
+        <ul>
+          <li>Java, Spring Boot, and Spring AI</li>
+          <li>PostgreSQL with pgvector</li>
+          <li>Google Gemini</li>
+          <li>React and TypeScript</li>
+          <li>Hosted on Vercel, Render, and Neon</li>
+        </ul>
+      </section>
+
+      <!-- TODO: Add sections for data retention / deletion policy, privacy policy, supported file types/languages, and answer accuracy notes once finalized. -->
+
+      <section class="card" aria-labelledby="links">
+        <h2 id="links">Project links</h2>
+        <p>
+          Created by <a href="https://github.com/ivivekkushwaha" target="_blank" rel="noopener noreferrer">Vivek Kushwaha</a>.
+        </p>
+        <div class="cta-row">
+          <a class="cta-primary" href="/">Open AskMyRepo</a>
+          <a class="cta-secondary" href="https://github.com/ivivekkushwaha/askmyrepo-frontend" target="_blank" rel="noopener noreferrer">Frontend repo</a>
+          <a class="cta-secondary" href="https://github.com/ivivekkushwaha/askmyrepo" target="_blank" rel="noopener noreferrer">Backend repo</a>
+          <a class="cta-secondary" href="/faq.html">Read FAQ</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span>AskMyRepo — Built by <a href="https://github.com/ivivekkushwaha" target="_blank" rel="noopener noreferrer">Vivek Kushwaha</a></span>
+        <nav class="footer-links" aria-label="Footer navigation">
+          <a href="/">App</a>
+          <a href="/about.html">About</a>
+          <a href="/faq.html">FAQ</a>
+          <a href="https://github.com/ivivekkushwaha/askmyrepo-frontend" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/ivivekkushwaha/askmyrepo" target="_blank" rel="noopener noreferrer">Backend</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>
