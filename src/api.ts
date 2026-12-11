@@ -1,4 +1,4 @@
-import type { Answer, DeleteRepoResponse, IndexedRepo, IndexStatus, SavedMessage, User } from './types'
+import type { ActiveProUser, AdminPlansResponse, Answer, DeleteRepoResponse, IndexedRepo, IndexStatus, RevokePlanResponse, SavedMessage, User } from './types'
 
 const base = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 export const apiUrl = (path: string) => `${base}${path}`
@@ -42,6 +42,11 @@ export const getStatus = (repoUrl: string) => request<IndexStatus>(`/repos/statu
 export const indexRepo = (repoUrl: string) => request<IndexStatus>('/repos/index', { method: 'POST', body: JSON.stringify({ repoUrl }) })
 export const deleteRepo = (repoUrl: string) => request<DeleteRepoResponse>(`/repos?repoUrl=${encodeURIComponent(repoUrl)}`, { method: 'DELETE' })
 export const askRepo = (repoUrl: string, question: string) => request<Answer>('/ask', { method: 'POST', body: JSON.stringify({ repoUrl, question }) })
+export const getAdminPlans = () => request<AdminPlansResponse>('/admin/plans')
+export const grantProPlan = (payload: { user: string; days?: number; note?: string }) =>
+  request<ActiveProUser>('/admin/plans/grant', { method: 'POST', body: JSON.stringify(payload) })
+export const revokeProPlan = (payload: { user: string; note?: string }) =>
+  request<RevokePlanResponse>('/admin/plans/revoke', { method: 'POST', body: JSON.stringify(payload) })
 export const logout = () => fetch(apiUrl('/logout'), { method: 'POST', credentials: 'include' })
 
 export function normalizeRepo(value: string): string | null {

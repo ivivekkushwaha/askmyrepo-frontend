@@ -66,6 +66,17 @@ The login uses a session cookie, so the browser should talk to the frontend and 
 | `npm run build` | Create a production build |
 | `npm run preview` | Preview the production build locally |
 
+## Configuration
+
+Optional Vite environment variables for the **Upgrade to Pro** modal (copy `.env.example` to `.env.local` for local development):
+
+| Variable | Description |
+|---|---|
+| `VITE_CONTACT_WHATSAPP` | WhatsApp phone number with country code and digits only (e.g. `910000000000`) |
+| `VITE_CONTACT_EMAIL` | Contact email address for manual Pro upgrade requests |
+| `VITE_UPI_ID` | UPI ID shown in the modal and used in the `upi://pay` link (e.g. `yourname@bank`) |
+| `VITE_UPI_NAME` | Payee name shown in UPI apps |
+
 ## Deployment
 
 The app is deployed on **Vercel**. Every push to the main branch redeploys automatically.
