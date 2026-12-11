@@ -1,4 +1,4 @@
-import type { Answer, IndexedRepo, IndexStatus, SavedMessage, User } from './types'
+import type { Answer, DeleteRepoResponse, IndexedRepo, IndexStatus, SavedMessage, User } from './types'
 
 const base = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 export const apiUrl = (path: string) => `${base}${path}`
@@ -14,13 +14,15 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   } catch {
     throw new ApiError('Could not connect to the API. Make sure the backend is running and reachable.', 0)
   }
-  const isJson = response.headers.get('content-type')?.includes('application/json')
+  const contentType = response.headers.get('content-type') || ''
+  const isJson = contentType.includes('application/json') || contentType.includes('+json')
   if (!response.ok) {
     let message = `Request failed (${response.status}). Please try again.`
     if (isJson) {
       const body = await response.json().catch(() => null)
-      if (typeof body?.error === 'string') message = body.error
-      else if (typeof body?.message === 'string') message = body.message
+      if (typeof body?.error === 'string' && body.error) message = body.error
+      else if (typeof body?.message === 'string' && body.message) message = body.message
+      else if (typeof body?.detail === 'string' && body.detail) message = body.detail
     }
     if (response.status === 401) message = 'Please sign in with GitHub to continue.'
     if (response.status >= 500 && !isJson) message = 'Could not connect to the API. Make sure the backend is running and reachable.'
@@ -38,6 +40,7 @@ export const getRepos = () => request<IndexedRepo[]>('/repos')
 export const getMessages = (repoUrl: string) => request<SavedMessage[]>(`/repos/messages?repoUrl=${encodeURIComponent(repoUrl)}`)
 export const getStatus = (repoUrl: string) => request<IndexStatus>(`/repos/status?repoUrl=${encodeURIComponent(repoUrl)}`)
 export const indexRepo = (repoUrl: string) => request<IndexStatus>('/repos/index', { method: 'POST', body: JSON.stringify({ repoUrl }) })
+export const deleteRepo = (repoUrl: string) => request<DeleteRepoResponse>(`/repos?repoUrl=${encodeURIComponent(repoUrl)}`, { method: 'DELETE' })
 export const askRepo = (repoUrl: string, question: string) => request<Answer>('/ask', { method: 'POST', body: JSON.stringify({ repoUrl, question }) })
 export const logout = () => fetch(apiUrl('/logout'), { method: 'POST', credentials: 'include' })
 

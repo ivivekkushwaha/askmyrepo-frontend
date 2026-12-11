@@ -6,3 +6,4 @@ export type Answer = { answer: string; sources: Source[] }
 export type IndexedRepo = { id: number; userId: string; repoKey: string; repoUrl: string; status: IndexState; chunkCount: number; updatedAt: string }
 export type SavedMessage = Answer & { id: number; question: string; createdAt: string }
 export type ThreadItem = Answer & { question: string; repoUrl: string; id: string }
+export type DeleteRepoResponse = { deleted: boolean; repoKey: string; repoUrl: string }

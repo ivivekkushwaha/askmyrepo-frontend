@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { X } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import useSWR, { useSWRConfig } from 'swr'
-import { ApiError, askRepo, getMe, getMessages, getRepos, getStatus, indexRepo, logout, normalizeRepo } from './api'
-import type { IndexStatus, Source, ThreadItem } from './types'
+import { ApiError, askRepo, deleteRepo, getMe, getMessages, getRepos, getStatus, indexRepo, logout, normalizeRepo } from './api'
+import type { IndexedRepo, IndexStatus, Source, ThreadItem } from './types'
 import { Shell } from './components/Shell'
 import { RepositoryPanel } from './components/RepositoryPanel'
 import { Conversation } from './components/Conversation'
@@ -13,6 +13,7 @@ const message = (error: unknown) => error instanceof Error ? error.message : 'So
 const selectionKey = (userId: string) => `askmyrepo:selected-repo:${userId}`
 function savedSelection(userId: string): string | null { try { return window.localStorage.getItem(selectionKey(userId)) } catch { return null } }
 function rememberSelection(userId: string, repo: string) { try { window.localStorage.setItem(selectionKey(userId), repo) } catch { /* Storage can be unavailable in private browsing. */ } }
+function clearSelection(userId: string) { try { window.localStorage.removeItem(selectionKey(userId)) } catch { /* Storage can be unavailable in private browsing. */ } }
 type Selection = { userId: string; repo: string; input: string }
 
 export default function App() {
@@ -24,6 +25,8 @@ export default function App() {
   const [selection, setSelection] = useState<Selection | null>(null)
   const [repoError, setRepoError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [deletingRepo, setDeletingRepo] = useState('')
+  const [deleteError, setDeleteError] = useState('')
   const [question, setQuestion] = useState('')
   const [askingRepo, setAskingRepo] = useState('')
   const [pendingQuestion, setPendingQuestion] = useState('')
@@ -46,13 +49,53 @@ export default function App() {
   const historyKey = userId && activeRepo ? ['messages', userId, activeRepo] : null
   const { data: thread, error: historyError, isLoading: historyLoading, mutate: refreshHistory } = useSWR<ThreadItem[], ApiError>(historyKey, async ([, , repo]: [string, string, string]) => (await getMessages(repo)).map(item => ({ ...item, id: String(item.id), repoUrl: repo })), { shouldRetryOnError: false, onError: onApiError })
   const visibleThread = (thread || []).filter(item => !(hiddenMessages[`${userId}:${activeRepo}`] || []).includes(item.id))
-  function chooseRepo(repo: string) { setRepoDrawerOpen(false); setSelection({ userId, repo, input: repo }); if (userId) rememberSelection(userId, repo); setRepoError(''); setQuestion(''); setAskError(null); setSelectedSource(null) }
+  function chooseRepo(repo: string) { setRepoDrawerOpen(false); setSelection({ userId, repo, input: repo }); if (userId) rememberSelection(userId, repo); setRepoError(''); setDeleteError(''); setQuestion(''); setAskError(null); setSelectedSource(null) }
   function selectInput() { const repo = normalizeRepo(repoInput); if (!repo) { setRepoError('Enter a valid public GitHub repository URL, like https://github.com/owner/repo.'); return null } chooseRepo(repo); return repo }
   async function handleIndex(event: FormEvent) {
     event.preventDefault(); const repo = selectInput(); if (!repo || !userId || (user && user.indexesLeft <= 0)) return
     setBusy(true)
     try { const result = await indexRepo(repo); await mutateCache(['status', userId, repo], result, { revalidate: false }); void refreshRepos(); void refreshUser() }
     catch (error) { onApiError(error); setRepoError(message(error)) } finally { setBusy(false) }
+  }
+  async function handleDelete(repoUrl: string) {
+    if (!userId || deletingRepo) return
+    setDeletingRepo(repoUrl)
+    setDeleteError('')
+    try {
+      await deleteRepo(repoUrl)
+      const remaining = (repos || []).filter(item => item.repoUrl !== repoUrl)
+      await mutateCache<IndexedRepo[]>(['repos', userId], remaining, { revalidate: false })
+      await mutateCache(['messages', userId, repoUrl], undefined, { revalidate: false })
+      await mutateCache(['status', userId, repoUrl], undefined, { revalidate: false })
+      setHiddenMessages(current => {
+        const key = `${userId}:${repoUrl}`
+        if (!(key in current)) return current
+        const { [key]: _removed, ...rest } = current
+        return rest
+      })
+      if (savedSelection(userId) === repoUrl) {
+        clearSelection(userId)
+      }
+      if (activeRepo === repoUrl) {
+        const nextRepo = remaining[0]?.repoUrl || ''
+        if (nextRepo) {
+          rememberSelection(userId, nextRepo)
+          setSelection({ userId, repo: nextRepo, input: nextRepo })
+        } else {
+          setSelection(null)
+          setRepoDrawerOpen(false)
+        }
+        setQuestion('')
+        setRepoError('')
+      }
+      setAskError(current => current?.repo === repoUrl ? null : current)
+      setSelectedSource(current => current?.repo === repoUrl ? null : current)
+    } catch (error) {
+      onApiError(error)
+      setDeleteError(message(error))
+    } finally {
+      setDeletingRepo('')
+    }
   }
   async function handleAsk(event: FormEvent) {
     event.preventDefault(); const text = question.trim(); const repo = activeRepo; const currentUser = userId
@@ -68,6 +111,8 @@ export default function App() {
     setQuestion('')
     setAskError(null)
     setRepoError('')
+    setDeleteError('')
+    setDeletingRepo('')
     setSelectedSource(null)
     void refreshUser(undefined, { revalidate: false })
     if (previousUserId) {
@@ -89,6 +134,6 @@ export default function App() {
   function newChat() { if (!activeRepo) return; setHiddenMessages(current => ({ ...current, [`${userId}:${activeRepo}`]: (thread || []).map(item => item.id) })); setQuestion(''); setAskError(null); setSelectedSource(null); setResetVersion(value => value + 1) }
   const sessionMessage = sessionError && !(sessionError instanceof ApiError && sessionError.status === 401) ? message(sessionError) : undefined
   const statusMessage = repoError || (statusError?.status === 404 ? activeRecord?.status === 'READY' || activeRecord?.status === 'FAILED' ? '' : activeRecord ? 'Live status is unavailable. Index again to restart.' : 'This repository has not been indexed yet.' : statusError?.message || '')
-  const repoPanel = <RepositoryPanel value={repoInput} onChange={value => setSelection({ userId, repo: activeRepo, input: value })} onIndex={handleIndex} onCheck={() => { const repo = selectInput(); if (repo && repo === activeRepo) void mutateStatus() }} busy={busy} status={status} statusError={statusMessage} authenticated={!!user} activeRepo={activeRepo} repos={repos} reposLoading={reposLoading} reposError={reposError ? message(reposError) : ''} onSelect={chooseRepo} onRetryRepos={() => void refreshRepos()} activeRecord={activeRecord} indexQuota={user?.indexesLeft} />
+  const repoPanel = <RepositoryPanel value={repoInput} onChange={value => setSelection({ userId, repo: activeRepo, input: value })} onIndex={handleIndex} onCheck={() => { const repo = selectInput(); if (repo && repo === activeRepo) void mutateStatus() }} busy={busy} status={status} statusError={statusMessage} authenticated={!!user} activeRepo={activeRepo} repos={repos} reposLoading={reposLoading} reposError={reposError ? message(reposError) : ''} onSelect={chooseRepo} onRetryRepos={() => void refreshRepos()} onDelete={handleDelete} deletingRepo={deletingRepo} deleteError={deleteError} activeRecord={activeRecord} indexQuota={user?.indexesLeft} />
   return <MotionConfig reducedMotion="user" transition={{ type: 'spring', stiffness: 260, damping: 24 }}><Shell user={user} onLogout={handleLogout} onNewChat={newChat} canNewChat={!!activeRepo && !!user && askingRepo !== activeRepo}><main><AnimatePresence mode="wait">{!user || !activeRepo ? <motion.div key="landing" className="landing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><div className="hero"><motion.div className="eyebrow" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .05 }}><span className="status-dot" /> YOUR CODEBASE, IN CONTEXT</motion.div><motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .12 }}>Understand any<br /><span>codebase.</span></motion.h1><motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .2 }}>Go from unfamiliar code to confident answers. Ask questions and follow every answer back to its source.</motion.p><motion.div className="landing-command" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .28 }}>{repoPanel}</motion.div>{sessionLoading && <p className="session-note" role="status">Checking your session…</p>}{sessionMessage && <p className="inline-error" role="alert">{sessionMessage} <button onClick={() => void refreshUser()}>Retry</button></p>}</div><div className="landing-bottom"><span>BUILT FOR THE CURIOUS</span><span>PUBLIC GITHUB REPOSITORIES</span></div></motion.div> : <motion.div key="workspace" className="workspace" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>{repoDrawerOpen && <button type="button" className="overlay-scrim repo-scrim" aria-label="Close repository control" onClick={() => setRepoDrawerOpen(false)} />}<aside className={`repo-column ${repoDrawerOpen ? 'repo-drawer-open' : ''}`}><div className="repo-drawer-header"><span>Repository control</span><button type="button" aria-label="Close repository control" onClick={() => setRepoDrawerOpen(false)}><X size={20} /></button></div>{repoPanel}</aside><Conversation pendingQuestion={pendingQuestion} resetVersion={resetVersion} onOpenRepo={() => setRepoDrawerOpen(true)} authenticated={!!user} sessionLoading={sessionLoading} sessionError={sessionMessage} ready={status?.state === 'READY' && !historyError && !!thread} question={question} setQuestion={setQuestion} submit={handleAsk} asking={askingRepo === activeRepo} thread={visibleThread} historyLoading={!!activeRepo && historyLoading} historyError={historyError ? message(historyError) : ''} onRetryHistory={() => void refreshHistory()} error={askError?.repo === activeRepo ? askError.text : ''} activeRepo={activeRepo} asksLeft={user.asksLeft} onSource={(source, repo) => setSelectedSource({ source, repo })} /><CitationInspector selection={selectedSource} onClose={() => setSelectedSource(null)} /></motion.div>}</AnimatePresence></main></Shell></MotionConfig>
 }
